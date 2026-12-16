@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hurricane Lab · Storm Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #eaf2fb;
+    --surface-1: #fbfdff;
+    --surface-2: #f1f6fd;
+    --border: #d3e2f4;
+    --grid: #e2ecf8;
+    --text-primary: #0b2545;
+    --text-secondary: #355a85;
+    --text-muted: #557196;
+    --accent: #1d4ed8;
+    --accent-fg: #ffffff;
+    --good: #0a8a0a;
+    --warn: #b45309;
+    --critical: #d03b3b;
+    --sky: #dbe9f9;
+    --sea: #2563a8;
+    --cloud: #ffffff;
+    --cloud-edge: #9fb6d3;
+    --land: #c9b48a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #08152a;
+      --surface-1: #0f2140;
+      --surface-2: #132a50;
+      --border: #1c3560;
+      --grid: #172c50;
+      --text-primary: #e6f0fc;
+      --text-secondary: #a8c2e4;
+      --text-muted: #7792b8;
+      --accent: #60a5fa;
+      --accent-fg: #08152a;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --critical: #f87171;
+      --sky: #10264a;
+      --sea: #1e4f8c;
+      --cloud: #e6eef9;
+      --cloud-edge: #6f8bb3;
+      --land: #8a7650;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.5 "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 56px; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
+  .subtitle { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .subtitle b { color: var(--text-primary); font-weight: 600; }
+  .subtitle a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .subtitle a:hover { text-decoration: underline; }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+  .intro { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: center; margin-bottom: 16px; }
+  .intro h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
+  .intro p { margin: 0; color: var(--text-secondary); }
+  .live { font-size: 14px; color: var(--text-secondary); }
+  .live b { color: var(--text-primary); font-size: 22px; display: block; }
+  .score { font-weight: 700; color: var(--accent); }
+
+  .missions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .mission {
+    text-align: left; font: inherit; color: inherit; cursor: pointer;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  }
+  .mission:hover { border-color: var(--accent); }
+  .mission[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mission .n { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .mission .t { font-weight: 700; font-size: 15px; }
+  .stars { letter-spacing: 2px; color: var(--text-muted); font-size: 14px; }
+  .stars .on { color: #f5b301; }
+
+  .panel[hidden] { display: none; }
+  .panel h2 { margin: 0 0 4px; font-size: 19px; }
+  .goal { color: var(--text-secondary); margin: 0 0 14px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  canvas, svg { display: block; width: 100%; border-radius: 12px; }
+
+  .ctrl { margin-bottom: 14px; }
+  .ctrl label { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .ctrl label span { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .ctrl small { display: block; color: var(--text-muted); font-size: 12.5px; line-height: 1.4; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .toggle { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  button.primary, button.ghost {
+    font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 18px; cursor: pointer; min-height: 42px;
+  }
+  button.primary { background: var(--accent); color: var(--accent-fg); border: 0; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .result { margin-top: 14px; }
+  .result h3 { margin: 0 0 6px; font-size: 17px; }
+  .checks { list-style: none; padding: 0; margin: 0; }
+  .checks li { padding: 6px 0 6px 28px; position: relative; color: var(--text-secondary); font-size: 14px; border-top: 1px solid var(--grid); }
+  .checks li::before { position: absolute; left: 4px; top: 6px; font-weight: 800; }
+  .checks li.ok::before { content: "✓"; color: var(--good); }
+  .checks li.meh::before { content: "!"; color: var(--warn); left: 8px; }
+  .checks li.bad::before { content: "✕"; color: var(--critical); }
+  .checks b { color: var(--text-primary); }
+
+  .prompt { font-size: 17px; font-weight: 700; margin: 0 0 10px; min-height: 26px; }
+  .prompt em { color: var(--accent); font-style: normal; }
+  .fact { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; color: var(--text-secondary); font-size: 14px; min-height: 70px; }
+  .fact b { color: var(--text-primary); }
+  .hit { cursor: pointer; fill: transparent; }
+  .hit:hover { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .hit.found { fill: color-mix(in srgb, var(--good) 14%, transparent); }
+  .lbl { font: 700 13px Manrope, sans-serif; fill: var(--text-primary); paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; pointer-events: none; }
+
+  .game { display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; }
+  .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .hud div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .hud small { display: block; color: var(--text-muted); font-size: 12px; }
+  .hud b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .log { max-height: 430px; overflow-y: auto; font-size: 13.5px; color: var(--text-secondary); }
+  .log p { margin: 0 0 10px; padding-left: 10px; border-left: 3px solid var(--border); }
+  .log p.new { border-left-color: var(--accent); }
+  .log b { color: var(--text-primary); }
+  .steer { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--text-muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+
+  .q { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+  .opts { display: grid; gap: 8px; }
+  .opts button {
+    text-align: left; font: inherit; color: var(--text-primary); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer;
+  }
+  .opts button:hover:not(:disabled) { border-color: var(--accent); }
+  .opts button.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface-2)); }
+  .opts button.wrong { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 12%, var(--surface-2)); }
+  .opts button:disabled { cursor: default; opacity: 1; }
+  .qbar { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 13px; margin-bottom: 8px; }
+
+  .cats { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 12px; }
+  .cats th, .cats td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: left; }
+  .cats th { color: var(--text-muted); font-weight: 600; }
+
+  @media (max-width: 860px) {
+    .intro, .split, .game { grid-template-columns: minmax(0, 1fr); }
+    .missions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hud { grid-template-columns: repeat(2, 1fr); }
+  }
+  /* shared site tabs (same block in dashboard.html, hurricane.html, storms.html) */
+  .sitenav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--border); margin: -8px 0 20px; }
+  .sitenav .brand { font-weight: 800; font-size: 15px; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
+  .sitenav .tabs { display: flex; gap: 2px; overflow-x: auto; }
+  .sitenav .tabs a {
+    padding: 10px 12px; color: var(--text-secondary); text-decoration: none; font-weight: 600; font-size: 14px;
+    border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  }
+  .sitenav .tabs a:hover { color: var(--text-primary); }
+  .sitenav .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <nav class="sitenav" aria-label="Site"><a class="brand" href="/">🌀 Storm Tracker</a><div class="tabs"><a href="/">Live weather</a><a href="/learn" aria-current="page">Hurricane Lab</a><a href="/storms">Hurricane Data 101</a></div></nav>
+  <header>
+    <h1>Hurricane Lab</h1>
+    <p class="subtitle">Learn how hurricanes work, one mission at a time · Boca Raton, Florida</p>
+  </header>
+
+  <section class="card intro">
+    <div>
+      <h2>How does a hurricane work?</h2>
+      <p>Four short missions. Brew a storm from scratch, take one apart, steer one across the Atlantic, then test what you learned. Each mission earns up to 3 stars.</p>
+    </div>
+    <div class="live" id="live">
+      Our Boca Raton barometer reads
+      <b id="livePres">…</b>
+      Inside the eye of Hurricane Wilma (2005) the pressure fell to <b style="display:inline;font-size:inherit">882 hPa</b>, the lowest ever measured in an Atlantic hurricane.
+    </div>
+  </section>
+
+  <nav class="missions" id="missions">
+    <button class="mission" data-m="0" aria-current="true"><div class="n">Mission 1</div><div class="t">Brew a storm</div><div class="stars" data-stars="0"></div></button>
+    <button class="mission" data-m="1"><div class="n">Mission 2</div><div class="t">Inside a hurricane</div><div class="stars" data-stars="1"></div></button>
+    <button class="mission" data-m="2"><div class="n">Mission 3</div><div class="t">Steer the storm</div><div class="stars" data-stars="2"></div></button>
+    <button class="mission" data-m="3"><div class="n">Mission 4</div><div class="t">Storm quiz</div><div class="stars" data-stars="3"></div></button>
+  </nav>
+
+  <!-- ===== Mission 1: ingredients ===== -->
+  <section class="card panel" data-panel="0">
+    <h2>Mission 1 · Brew a storm</h2>
+    <p class="goal">A hurricane is a heat engine that runs on warm ocean water. Set the ingredients, then press <b>Brew</b>. Goal: a <b>major hurricane</b> (Category 3 or stronger).</p>
+    <div class="split">
+      <div>
+        <div class="ctrl">
+          <label for="sst">Sea surface temperature <span id="sstV"></span></label>
+          <input type="range" id="sst" min="20" max="32" step="0.5" value="24">
+          <small>The fuel. Warm water evaporates, and that vapor releases heat when it condenses into storm clouds.</small>
+        </div>
+        <div class="ctrl">
+          <label for="hum">Moisture in the middle of the sky <span id="humV"></span></label>
+          <input type="range" id="hum" min="10" max="100" step="5" value="40">
+          <small>Dry air above the ocean gets sucked into the storm and smothers its thunderstorms.</small>
+        </div>
+        <div class="ctrl">
+          <label for="shear">Wind shear <span id="shearV"></span></label>
+          <input type="range" id="shear" min="0" max="40" step="1" value="25">
+          <small>How much the wind changes between the ground and high up. Strong shear tilts the storm and tears off its top.</small>
+        </div>
+        <div class="ctrl">
+          <label for="lat">Distance from the equator <span id="latV"></span></label>
+          <input type="range" id="lat" min="0" max="40" step="1" value="2">
+          <small>Earth's spin (the Coriolis effect) is what makes the storm rotate. It is zero at the equator.</small>
+        </div>
+        <div class="ctrl toggle">
+          <input type="checkbox" id="seed"><label for="seed" style="display:inline">Start with a cluster of thunderstorms (a "tropical wave")</label>
+        </div>
+        <button class="primary" id="brew">Brew the storm</button>
+      </div>
+      <div>
+        <canvas id="brewCanvas" width="500" height="380" aria-label="Storm seen from space"></canvas>
+        <div class="result" id="brewResult" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Mission 2: anatomy ===== -->
+  <section class="card panel" data-panel="1" hidden>
+    <h2>Mission 2 · Inside a hurricane</h2>
+    <p class="goal">This is a hurricane sliced in half, seen from the side. Click the part that matches each clue. First-try answers earn stars.</p>
+    <p class="prompt" id="anaPrompt"></p>
+    <svg id="anatomy" viewBox="0 0 800 430" role="img" aria-label="Cross-section of a hurricane"></svg>
+    <div style="display:flex;gap:12px;align-items:flex-start;margin-top:12px">
+      <div class="fact" id="anaFact" style="flex:1">Click a part of the storm.</div>
+      <button class="ghost" id="anaReset">Start over</button>
+    </div>
+  </section>
+
+  <!-- ===== Mission 3: steer ===== -->
+  <section class="card panel" data-panel="2" hidden>
+    <h2>Mission 3 · Steer the storm</h2>
+    <p class="goal">Your storm is born off Africa and drifts west on the trade winds. Steer it north or south to keep it over warm water and away from shear, dry air and land. Goal: grow it to <b>Category 5</b>.</p>
+    <div class="game">
+      <div>
+        <canvas id="map" width="900" height="500" aria-label="Map of the Atlantic Ocean"></canvas>
+        <div class="hud">
+          <div><small>Day</small><b id="hDay">0</b></div>
+          <div><small>Wind</small><b id="hWind">30 mph</b></div>
+          <div><small>Strength</small><b id="hCat">Disturbance</b></div>
+          <div><small>Water below</small><b id="hSst">–</b></div>
+        </div>
+        <div class="steer">
+          <button class="primary" id="go">Start</button>
+          <button class="ghost" id="up" aria-label="Steer north">▲ North</button>
+          <button class="ghost" id="down" aria-label="Steer south">▼ South</button>
+          <span style="color:var(--text-muted);font-size:13px">or hold ↑ / ↓ (W / S)</span>
+        </div>
+        <div class="legend">
+          <span><i style="background:linear-gradient(90deg,#3b82f6,#fde047,#ef4444)"></i>Water temp (cold → hot)</span>
+          <span><i style="background:repeating-linear-gradient(45deg,#a855f7 0 3px,transparent 3px 6px)"></i>Wind shear</span>
+          <span><i style="background:#d6a75a;opacity:.6"></i>Dry Saharan air</span>
+          <span><i style="background:#f43f5e"></i>Boca Raton</span>
+        </div>
+      </div>
+      <div class="card" style="padding:14px 16px">
+        <div style="font-weight:700;margin-bottom:8px">Storm log</div>
+        <div class="log" id="log"><p>Press <b>Start</b>. Watch the colours under your storm: it needs water of <b>80°F (26.5°C) or warmer</b> to grow.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Mission 4: quiz ===== -->
+  <section class="card panel" data-panel="3" hidden>
+    <h2>Mission 4 · Storm quiz</h2>
+    <p class="goal">Eight questions on everything from the first three missions.</p>
+    <div class="split">
+      <div id="quiz"></div>
+      <div>
+        <div style="font-weight:700">Saffir–Simpson hurricane wind scale</div>
+        <table class="cats">
+          <tr><th>Name</th><th>Sustained wind</th></tr>
+          <tr><td>Tropical depression</td><td>under 39 mph</td></tr>
+          <tr><td>Tropical storm (gets a name)</td><td>39–73 mph</td></tr>
+          <tr><td>Category 1</td><td>74–95 mph</td></tr>
+          <tr><td>Category 2</td><td>96–110 mph</td></tr>
+          <tr><td>Category 3 (major)</td><td>111–129 mph</td></tr>
+          <tr><td>Category 4</td><td>130–156 mph</td></tr>
+          <tr><td>Category 5</td><td>157 mph or more</td></tr>
+        </table>
+        <p style="color:var(--text-muted);font-size:13px">Atlantic hurricane season runs June 1 to November 30 and peaks around September 10.</p>
+      </div>
+    </div>
+  </section>
+
+  <p style="text-align:center;margin-top:18px;color:var(--text-secondary)">Total stars: <span class="score" id="total">0</span> / 12</p>
+</main>
+
+<script>
+/* ---------- shared helpers ---------- */
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const cToF = c => Math.round(c * 9 / 5 + 32);
+
+function category(w) {
+  if (w < 39) return { short: "Depression", long: "a tropical depression", n: -1 };
+  if (w < 74) return { short: "Tropical storm", long: "a tropical storm", n: 0 };
+  if (w < 96) return { short: "Category 1", long: "a Category 1 hurricane", n: 1 };
+  if (w < 111) return { short: "Category 2", long: "a Category 2 hurricane", n: 2 };
+  if (w < 130) return { short: "Category 3", long: "a Category 3 major hurricane", n: 3 };
+  if (w < 157) return { short: "Category 4", long: "a Category 4 major hurricane", n: 4 };
+  return { short: "Category 5", long: "a Category 5 hurricane", n: 5 };
+}
+// rough central pressure from wind, for display
+const pressureFor = w => Math.round(1012 - 0.0045 * w * w);
+
+/* ---------- stars / progress ---------- */
+const KEY = "hurricaneLabStars";
+let stars = [0, 0, 0, 0];
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) stars = s; } catch (e) {}
+function award(i, n) {
+  stars[i] = Math.max(stars[i], n);
+  try { localStorage.setItem(KEY, JSON.stringify(stars)); } catch (e) {}
+  drawStars();
+}
+function drawStars() {
+  document.querySelectorAll("[data-stars]").forEach(el => {
+    const n = stars[+el.dataset.stars];
+    el.innerHTML = [0, 1, 2].map(k => `<span class="${k < n ? "on" : ""}">★</span>`).join("");
+  });
+  $("total").textContent = stars.reduce((a, b) => a + b, 0);
+}
+drawStars();
+
+document.querySelectorAll(".mission").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".mission").forEach(x => x.setAttribute("aria-current", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.panel !== b.dataset.m);
+  if (b.dataset.m === "2") drawMap();
+}));
+
+/* ---------- live barometer from the station ---------- */
+fetch("/latest?since=0").then(r => r.json()).then(j => {
+  const last = j.readings && j.readings[j.readings.length - 1];
+  $("livePres").textContent = last ? `${last.pressure.toFixed(1)} hPa right now.` : "1013 hPa on a normal day.";
+}).catch(() => { $("livePres").textContent = "about 1013 hPa on a normal day."; });
+
+/* ---------- storm drawing (top-down, from space) ---------- */
+function drawStormTopDown(ctx, cx, cy, R, strength, rot) {
+  // strength 0..1 ; Northern Hemisphere: spins counterclockwise
+  if (strength <= 0.02) return;
+  const arms = 4, eyeR = strength > 0.45 ? R * 0.09 : 0;
+  ctx.save();
+  ctx.translate(cx, cy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, `rgba(255,255,255,${0.85 * strength})`);
+  g.addColorStop(0.55, `rgba(255,255,255,${0.45 * strength})`);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, R * (0.5 + 0.5 * strength), 0, Math.PI * 2); ctx.fill();
+  ctx.lineCap = "round";
+  for (let a = 0; a < arms; a++) {
+    const base = rot + a * Math.PI * 2 / arms;
+    ctx.beginPath();
+    for (let r = R; r > R * 0.1; r -= 2) {
+      const th = base - 2.2 * Math.log(R / r) * (0.5 + strength);
+      const x = Math.cos(th) * r, y = Math.sin(th) * r;
+      r === R ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = `rgba(255,255,255,${0.75 * strength})`;
+    ctx.lineWidth = R * 0.11 * (0.4 + strength);
+    ctx.stroke();
+  }
+  if (eyeR) {
+    ctx.fillStyle = "rgba(20,60,110,0.9)";
+    ctx.beginPath(); ctx.arc(0, 0, eyeR * (0.6 + 0.4 * strength), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = R * 0.05;
+    ctx.beginPath(); ctx.arc(0, 0, eyeR * 1.3, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ========== Mission 1 ========== */
+(() => {
+  const ids = ["sst", "hum", "shear", "lat"];
+  const show = () => {
+    const s = +$("sst").value;
+    $("sstV").textContent = `${s}°C / ${cToF(s)}°F`;
+    $("humV").textContent = `${$("hum").value}%`;
+    $("shearV").textContent = `${$("shear").value} knots`;
+    $("latV").textContent = `${$("lat").value}° north`;
+  };
+  ids.forEach(i => $(i).addEventListener("input", show)); show();
+
+  const cv = $("brewCanvas"), ctx = cv.getContext("2d");
+  let target = 0, cur = 0, rot = 0, anim = null, fizzle = false;
+  function frame() {
+    cur += (target - cur) * 0.03;
+    rot -= 0.01 + 0.04 * cur;
+    ctx.fillStyle = "#1b4f8a"; ctx.fillRect(0, 0, cv.width, cv.height);
+    // ocean texture
+    ctx.fillStyle = "rgba(255,255,255,0.04)";
+    for (let i = 0; i < 40; i++) ctx.fillRect((i * 137) % cv.width, (i * 89) % cv.height, 60, 2);
+    drawStormTopDown(ctx, cv.width / 2, cv.height / 2, 165, fizzle ? cur * 0.4 : cur, rot);
+    if (fizzle && cur < 0.05) { target = 0; }
+    anim = requestAnimationFrame(frame);
+  }
+  frame();
+
+  $("brew").addEventListener("click", () => {
+    const sst = +$("sst").value, hum = +$("hum").value, shear = +$("shear").value, lat = +$("lat").value, seed = $("seed").checked;
+    const checks = [];
+    let wind;
+    const mpi = sst < 26.5 ? 0 : Math.min(185, 74 + (sst - 26.5) * 32);
+    const fh = clamp((hum - 30) / 45, 0, 1);
+    const fs = clamp(1 - Math.max(0, shear - 5) / 20, 0, 1);
+    const fl = lat < 5 ? 0 : lat < 8 ? 0.7 : lat > 30 ? 0.75 : 1;
+
+    checks.push(seed
+      ? ["ok", "<b>Seed:</b> a tropical wave gave the storm something to organize around. Many Atlantic hurricanes start as waves rolling off Africa."]
+      : ["bad", "<b>No seed.</b> Hurricanes don't appear from nothing. They grow out of an existing cluster of thunderstorms."]);
+    checks.push(sst >= 28 ? ["ok", `<b>Warm water (${cToF(sst)}°F):</b> plenty of fuel. Warmer water means a higher ceiling on strength.`]
+      : sst >= 26.5 ? ["meh", `<b>Water just warm enough (${cToF(sst)}°F).</b> The storm can form but it can't get very strong.`]
+      : ["bad", `<b>Water too cold (${cToF(sst)}°F).</b> Hurricanes need at least about 80°F (26.5°C).`]);
+    checks.push(fh >= 0.9 ? ["ok", "<b>Moist air:</b> thunderstorms can keep building without drying out."]
+      : fh > 0 ? ["meh", "<b>Somewhat dry air.</b> Dry air mixing in weakens the thunderstorms."]
+      : ["bad", "<b>Air too dry.</b> The thunderstorms evaporate before they can organize."]);
+    checks.push(fs >= 0.9 ? ["ok", `<b>Low wind shear (${shear} kt):</b> the storm can stand up straight and stack its heat engine vertically.`]
+      : fs > 0 ? ["meh", `<b>Moderate shear (${shear} kt).</b> The storm is being tilted, which slows it down.`]
+      : ["bad", `<b>Strong shear (${shear} kt).</b> The winds aloft rip the top off the storm.`]);
+    checks.push(lat < 5 ? ["bad", "<b>Too close to the equator.</b> No Coriolis spin, so the winds blow straight in and fill the low."]
+      : lat > 30 ? ["meh", `<b>${lat}° north is far from the tropics.</b> It can spin, but in real life the water here is usually too cool.`]
+      : ["ok", `<b>${lat}° north:</b> far enough from the equator for Earth's spin to set the storm turning.`]);
+
+    if (!seed || mpi === 0 || fl === 0 || fh === 0 || fs === 0) wind = 20 + Math.round(10 * Math.random());
+    else wind = Math.round(30 + (mpi - 30) * fh * fs * fl);
+
+    const c = category(wind);
+    fizzle = wind < 39;
+    target = fizzle ? 0.35 : clamp(wind / 175, 0.2, 1);
+    if (fizzle) setTimeout(() => { target = 0; }, 1400);
+
+    const n = c.n >= 5 ? 3 : c.n >= 3 ? 2 : c.n >= 1 ? 1 : 0;
+    if (n) award(0, n);
+    const head = fizzle ? "It fizzled. The thunderstorms fell apart."
+      : `You brewed ${c.long}: ${wind} mph winds, about ${pressureFor(wind)} hPa in the center.`;
+    const tip = c.n >= 3 ? (c.n >= 5 ? " Maximum strength! ★★★" : " Major hurricane, goal reached! Can you hit Category 5?")
+      : " Look for the ✕ and ! below and fix those ingredients.";
+    $("brewResult").innerHTML = `<h3>${head}</h3><p style="margin:0 0 8px;color:var(--text-secondary)">${tip}</p>` +
+      `<ul class="checks">${checks.map(([k, t]) => `<li class="${k}">${t}</li>`).join("")}</ul>`;
+  });
+})();
+
+/* ========== Mission 2 ========== */
+(() => {
+  const svg = $("anatomy");
+  const PARTS = {
+    eye: { name: "the eye", clue: "Find the calm, often clear center where air sinks.",
+      fact: "<b>The eye</b> is usually 20–40 miles wide. Air sinks here, so skies can be clear and winds nearly calm. People in the eye sometimes think the storm is over, then the other side of the eyewall hits." },
+    eyewall: { name: "the eyewall", clue: "Find the ring of towering clouds with the strongest winds and heaviest rain.",
+      fact: "<b>The eyewall</b> is the most dangerous part of a hurricane. Warm, moist air rushes upward here, releasing the heat that powers the whole storm." },
+    bands: { name: "the rain bands", clue: "Find the spiraling bands of showers far from the center.",
+      fact: "<b>Rain bands</b> spiral in toward the center and can stretch hundreds of miles. They bring bursts of heavy rain, gusts and sometimes tornadoes." },
+    outflow: { name: "the outflow", clue: "Find where air escapes out the top of the storm, about 10 miles up.",
+      fact: "<b>Outflow</b> is the storm's exhaust. Air that rose in the eyewall spreads out at the top. Good outflow lets the storm keep pulling in more air from below." },
+    inflow: { name: "the inflow", clue: "Find the warm, moist air spiraling in along the ocean surface.",
+      fact: "<b>Inflow</b> is the fuel line. Near the surface, air spirals inward (counterclockwise in the Northern Hemisphere), picking up heat and moisture from the ocean." },
+    surge: { name: "the storm surge", clue: "Find the dome of seawater being pushed onto the coast.",
+      fact: "<b>Storm surge</b> is ocean water pushed ashore by the wind. It can rise more than 20 feet and has historically been the deadliest hurricane hazard in the U.S." },
+  };
+  const ink = "var(--text-secondary)";
+  const cloud = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 2.2}" fill="var(--cloud)" stroke="var(--cloud-edge)" stroke-width="1.5"/>`;
+  const arrow = (x1, y1, x2, y2, col) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" marker-end="url(#ah)" stroke-linecap="round"/>`;
+
+  let art = `
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="context-stroke"/></marker></defs>
+  <rect width="800" height="430" fill="var(--sky)"/>
+  <path d="M0 360 L520 360 C600 360 640 330 700 330 L800 330 L800 430 L0 430 Z" fill="var(--sea)"/>
+  <path d="M705 330 L800 300 L800 430 L705 430 Z" fill="var(--land)" opacity=".9"/>
+  <rect x="740" y="282" width="16" height="14" fill="var(--text-muted)"/><path d="M737 284 748 274 759 284z" fill="var(--text-muted)"/>
+  <rect x="770" y="272" width="16" height="14" fill="var(--text-muted)"/><path d="M767 274 778 264 789 274z" fill="var(--text-muted)"/>
+  <!-- eyewall towers -->
+  ${cloud(290, 70, 85, 290)}${cloud(425, 70, 85, 290)}
+  ${cloud(280, 55, 110, 50)}${cloud(410, 55, 110, 50)}
+  <!-- anvil / outflow layer -->
+  <path d="M140 70 Q400 25 660 70 L660 82 Q400 45 140 82 Z" fill="var(--cloud)" stroke="var(--cloud-edge)" stroke-width="1.5"/>
+  <!-- rain bands -->
+  ${cloud(180, 190, 70, 170)}${cloud(550, 200, 70, 160)}${cloud(60, 250, 55, 110)}${cloud(665, 240, 40, 90)}
+  ${[195, 210, 225, 565, 580, 595, 72, 90].map((x, i) => `<line x1="${x}" y1="${i > 5 ? 362 : 362}" x2="${x - 6}" y2="${i > 5 ? 380 : 385}" stroke="var(--cloud-edge)" stroke-width="2"/>`).join("")}
+  <!-- eye: sinking air -->
+  ${arrow(400, 110, 400, 300, ink)}
+  <!-- rising air in eyewall -->
+  ${arrow(332, 330, 332, 120, "#ef4444")}${arrow(468, 330, 468, 120, "#ef4444")}
+  <!-- outflow -->
+  ${arrow(360, 42, 170, 62, ink)}${arrow(440, 42, 630, 62, ink)}
+  <!-- inflow -->
+  ${arrow(30, 345, 270, 345, "#f97316")}${arrow(690, 320, 530, 345, "#f97316")}
+  <!-- surge dome -->
+  <path d="M560 360 C620 360 650 318 705 318 L705 332 C650 332 620 362 560 362 Z" fill="#0ea5e9" opacity=".85"/>
+  `;
+  const hits = {
+    eye: `<rect class="hit" data-p="eye" x="377" y="105" width="46" height="250"/>`,
+    eyewall: `<rect class="hit" data-p="eyewall" x="282" y="55" width="95" height="305"/><rect class="hit" data-p="eyewall" x="423" y="55" width="95" height="305"/>`,
+    bands: `<rect class="hit" data-p="bands" x="50" y="185" width="210" height="178"/><rect class="hit" data-p="bands" x="540" y="195" width="170" height="105"/>`,
+    outflow: `<rect class="hit" data-p="outflow" x="130" y="18" width="150" height="70"/><rect class="hit" data-p="outflow" x="520" y="18" width="150" height="70"/>`,
+    inflow: `<rect class="hit" data-p="inflow" x="15" y="330" width="265" height="28"/>`,
+    surge: `<rect class="hit" data-p="surge" x="560" y="300" width="150" height="65"/>`,
+  };
+  const labels = {
+    eye: [400, 100, "Eye"], eyewall: [332, 200, "Eyewall"], bands: [215, 180, "Rain bands"],
+    outflow: [215, 18, "Outflow"], inflow: [140, 336, "Inflow"], surge: [620, 300, "Storm surge"],
+  };
+  let order, idx, firstTry, missed, found;
+  function render() {
+    const lbl = [...found].map(p => { const [x, y, t] = labels[p]; return `<text class="lbl" x="${x}" y="${y}" text-anchor="middle">${t}</text>`; }).join("");
+    svg.innerHTML = art + Object.values(hits).join("") + lbl;
+    svg.querySelectorAll(".hit").forEach(h => {
+      if (found.has(h.dataset.p)) h.classList.add("found");
+      h.addEventListener("click", () => pick(h.dataset.p));
+    });
+  }
+  function ask() {
+    if (idx >= order.length) {
+      const n = firstTry === 6 ? 3 : firstTry >= 4 ? 2 : 1;
+      award(1, n);
+      $("anaPrompt").innerHTML = `Done! ${firstTry} of 6 on the first try. ${"★".repeat(n)}`;
+      return;
+    }
+    $("anaPrompt").innerHTML = `${idx + 1}/6 · <em>${PARTS[order[idx]].clue}</em>`;
+  }
+  function pick(p) {
+    if (idx >= order.length) { $("anaFact").innerHTML = PARTS[p].fact; return; }
+    const want = order[idx];
+    if (p === want) {
+      if (!missed) firstTry++;
+      found.add(p); missed = false; idx++;
+      $("anaFact").innerHTML = "✓ " + PARTS[p].fact;
+      render(); ask();
+    } else {
+      missed = true;
+      $("anaFact").innerHTML = `Not quite. That's ${PARTS[p].name}. Try again.`;
+    }
+  }
+  function reset() {
+    order = Object.keys(PARTS).sort(() => Math.random() - 0.5);
+    idx = 0; firstTry = 0; missed = false; found = new Set();
+    $("anaFact").textContent = "Click a part of the storm.";
+    render(); ask();
+  }
+  $("anaReset").addEventListener("click", reset);
+  reset();
+})();
+
+/* ========== Mission 3 ========== */
+const W = 900, H = 500;
+const lonToX = lon => (100 - lon) / 85 * W;   // lon in °W
+const latToY = lat => (40 - lat) / 35 * H;
+const yToLat = y => 40 - y / H * 35;
+const AMERICAS = new Path2D("M0 0 L275 0 L270 30 L259 69 L245 90 L201 114 L197 139 L205 166 L211 195 L210 203 L203 216 L193 199 L183 173 L180 156 L169 143 L151 141 L127 139 L114 157 L85 150 L55 153 L28 174 L30 200 L23 254 L41 297 L95 300 L106 267 L140 269 L124 307 L127 329 L159 343 L178 357 L180 429 L222 443 L275 414 L296 407 L360 421 L402 429 L445 471 L508 500 L0 500 Z");
+const ISLANDS = new Path2D(
+  "M175 250 L191 240 L230 255 L275 280 L270 290 L235 280 L195 262 Z" + // Cuba
+  "M272 288 L300 284 L334 298 L330 312 L300 308 L276 300 Z" +           // Hispaniola
+  "M350 308 L372 307 L372 315 L350 316 Z" +                              // Puerto Rico
+  "M232 311 L252 309 L254 317 L234 318 Z" +                              // Jamaica
+  "M228 205 L236 200 L240 212 L232 216 Z M244 222 L252 218 L254 230 L246 232 Z");  // Bahamas
+const AFRICA = new Path2D("M900 180 L890 220 L879 271 L874 357 L882 395 L900 420 Z");
+const BOCA = [lonToX(80.1), latToY(26.37)];
+
+function sstAt(x, y) {
+  const lat = yToLat(y);
+  let s = 30 - Math.max(0, lat - 22) * 0.45;
+  if (x > 620) s -= (x - 620) / 280 * 2.2;          // cooler upwelling water near Africa
+  if (x < 260 && lat > 18 && lat < 30) s += 0.6;     // Gulf / Gulf Stream extra warm
+  if (lat < 9) s -= (9 - lat) * 0.3;
+  return s;
+}
+let shearZones, dryZone = { x: 730, y: 245, rx: 170, ry: 70 };
+const inEllipse = (z, x, y) => ((x - z.x) / z.rx) ** 2 + ((y - z.y) / z.ry) ** 2 < 1;
+const onLand = (ctx, x, y) => ctx.isPointInPath(AMERICAS, x, y) || ctx.isPointInPath(ISLANDS, x, y) || ctx.isPointInPath(AFRICA, x, y);
+
+const mapCv = $("map"), mctx = mapCv.getContext("2d");
+const sstLayer = document.createElement("canvas");
+sstLayer.width = W; sstLayer.height = H;
+(() => {
+  const c = sstLayer.getContext("2d"), step = 10;
+  for (let x = 0; x < W; x += step) for (let y = 0; y < H; y += step) {
+    const s = sstAt(x + step / 2, y + step / 2);
+    const t = clamp((s - 22) / 8, 0, 1);  // 22..30 °C
+    const hue = 230 - t * 230;          // blue → red
+    c.fillStyle = `hsl(${hue} 75% ${t > 0.5 ? 55 : 50}%)`;
+    c.fillRect(x, y, step, step);
+  }
+  // mark the 26.5 °C line
+  c.strokeStyle = "rgba(255,255,255,.8)"; c.setLineDash([6, 5]); c.lineWidth = 2;
+  c.beginPath();
+  for (let x = 0; x <= W; x += 10) {
+    let y = 0; while (y < H && sstAt(x, y) < 26.5) y += 2;
+    x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+  }
+  c.stroke();
+})();
+
+let game = null;
+const names = ["Arlo", "Beatriz", "Cyrus", "Delphine", "Emeric", "Fiona", "Gideon", "Hazel"];
+function newGame() {
+  shearZones = [{ x: 470, y: 150, rx: 110, ry: 60, vx: -6, vy: 4 }, { x: 260, y: 360, rx: 70, ry: 45, vx: 3, vy: -2 }];
+  return { x: 800, y: latToY(13), w: 30, peak: 30, day: 0, track: [], seen: new Set(), over: false, steer: 0,
+    name: names[Math.floor(Math.random() * names.length)], rot: 0, landfall: null };
+}
+function log(html) {
+  const el = $("log");
+  el.querySelectorAll("p.new").forEach(p => p.classList.remove("new"));
+  const p = document.createElement("p"); p.className = "new";
+  p.innerHTML = (game ? `<b>Day ${game.day.toFixed(0)}:</b> ` : "") + html;
+  el.prepend(p);
+}
+function once(key, html) { if (!game.seen.has(key)) { game.seen.add(key); log(html); } }
+function placeName(x, y) {
+  const lat = yToLat(y);
+  if (x > 860) return "West Africa";
+  if (mctx.isPointInPath(ISLANDS, x, y)) return "the Caribbean islands";
+  if (x > 175 && x < 215 && lat > 24.5 && lat < 30.5) return Math.abs(y - BOCA[1]) < 18 && x > 200 ? "Boca Raton, Florida" : "Florida";
+  if (lat >= 30.5 && x > 170) return "the U.S. East Coast";
+  if (lat >= 25.5) return "the U.S. Gulf Coast";
+  if (lat >= 17) return "Mexico";
+  if (lat >= 8.5 && x < 230) return "Central America";
+  return "South America";
+}
+function drawMap() {
+  const ctx = mctx;
+  ctx.drawImage(sstLayer, 0, 0);
+  // dry air
+  ctx.fillStyle = "rgba(214,167,90,.55)";
+  ctx.beginPath(); ctx.ellipse(dryZone.x, dryZone.y, dryZone.rx, dryZone.ry, 0, 0, Math.PI * 2); ctx.fill();
+  // shear
+  (shearZones || []).forEach(z => {
+    ctx.save(); ctx.beginPath(); ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = "rgba(168,85,247,.22)"; ctx.fillRect(z.x - z.rx, z.y - z.ry, z.rx * 2, z.ry * 2);
+    ctx.strokeStyle = "rgba(168,85,247,.8)"; ctx.lineWidth = 2;
+    for (let k = -z.rx * 2; k < z.rx * 2; k += 12) { ctx.beginPath(); ctx.moveTo(z.x + k, z.y - z.ry); ctx.lineTo(z.x + k + z.ry * 2, z.y + z.ry); ctx.stroke(); }
+    ctx.restore();
+  });
+  ctx.fillStyle = "#b9a37a"; ctx.strokeStyle = "rgba(60,45,20,.6)"; ctx.lineWidth = 1.2;
+  [AMERICAS, ISLANDS, AFRICA].forEach(p => { ctx.fill(p); ctx.stroke(p); });
+  ctx.fillStyle = "rgba(40,30,10,.75)"; ctx.font = "600 13px Manrope, sans-serif";
+  ctx.fillText("UNITED STATES", 40, 60); ctx.fillText("MEXICO", 30, 230); ctx.fillText("SOUTH AMERICA", 300, 480);
+  ctx.fillText("AFRICA", 830, 205);
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "600 12px Manrope, sans-serif";
+  ctx.fillText("26.5°C / 80°F line", 520, latToY(27.5) - 8);
+  ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(BOCA[0], BOCA[1], 5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(40,30,10,.85)"; ctx.font = "700 11px Manrope, sans-serif"; ctx.fillText("Boca Raton", BOCA[0] - 66, BOCA[1] + 4);
+
+  if (!game) return;
+  // track, coloured by strength
+  for (let i = 1; i < game.track.length; i++) {
+    const [x0, y0] = game.track[i - 1], [x1, y1, w] = game.track[i];
+    const n = category(w).n;
+    ctx.strokeStyle = ["#94a3b8", "#22c55e", "#facc15", "#fb923c", "#ef4444", "#dc2626", "#a21caf"][n + 1];
+    ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  const s = clamp(game.w / 165, 0.15, 1);
+  drawStormTopDown(ctx, game.x, game.y, 26 + 30 * s, s, game.rot);
+}
+function hud() {
+  $("hDay").textContent = game.day.toFixed(1);
+  $("hWind").textContent = `${Math.round(game.w)} mph`;
+  $("hCat").textContent = category(game.w).short;
+  const s = sstAt(game.x, game.y);
+  $("hSst").textContent = `${cToF(s)}°F`;
+  $("hSst").style.color = s >= 26.5 ? "var(--good)" : "var(--critical)";
+}
+let lastT = 0, raf = null;
+const DAY_MS = 1300;
+function tick(t) {
+  const dt = Math.min(0.1, (t - lastT) / DAY_MS); lastT = t;
+  const g = game;
+  if (g.over) return;
+  g.day += dt;
+  g.rot -= 0.05 + 0.1 * clamp(g.w / 160, 0, 1);
+  // motion: trade winds push west; past ~28°N the westerlies turn it north-east
+  const lat = yToLat(g.y);
+  const vx = -60 + Math.max(0, (latToY(27) - g.y)) * 1.3;
+  const vy = -8 + g.steer * 55;
+  g.x += vx * dt; g.y += vy * dt;
+  shearZones.forEach(z => { z.x += z.vx * dt; z.y += z.vy * dt; });
+  if (lat > 27.5 && vx > 0) once("recurve", "The <b>westerlies</b> have caught your storm and are curving it back north-east. That's why many storms that reach this latitude turn out to sea.");
+
+  // intensity
+  const s = sstAt(g.x, g.y);
+  const mpi = Math.min(185, 74 + (s - 26.5) * 32);
+  let dw = s >= 26.5 ? 9 * (s - 26.5) * (1 - g.w / mpi) : (s - 26.5) * 10 - 6;
+  const land = onLand(mctx, g.x, g.y);
+  const sheared = shearZones.some(z => inEllipse(z, g.x, g.y));
+  const dry = inEllipse(dryZone, g.x, g.y);
+  if (sheared) { dw -= 32; once("shear", "⚠ <b>Wind shear!</b> Strong winds high up are tilting the storm and blowing its clouds away from the center. Steer out of the purple zone."); }
+  if (dry) { dw -= 16; once("dry", "⚠ <b>Dry Saharan air</b> is getting pulled in. Dust-laden dry air off Africa chokes thunderstorms. Head south, away from the tan zone."); }
+  if (s < 26.5 && !land) once("cold", `⚠ <b>Water is only ${cToF(s)}°F.</b> Below 80°F the storm runs out of fuel and starts weakening.`);
+  if (land) {
+    dw = -(12 + 0.35 * g.w);
+    if (!g.landfall) {
+      g.landfall = { place: placeName(g.x, g.y), w: g.w };
+      log(`🌀 <b>Landfall in ${g.landfall.place}</b> as ${category(g.w).long}. Cut off from warm water, it will now weaken fast. The biggest danger at the coast is the <b>storm surge</b>, plus flooding rain far inland.`);
+    }
+  }
+  const before = category(g.w).n;
+  g.w = Math.max(15, g.w + dw * dt);
+  g.peak = Math.max(g.peak, g.w);
+  const after = category(g.w).n;
+  if (after > before) {
+    if (after === 0) log(`It's now a <b>tropical storm</b> with winds of 39+ mph, so it gets a name: <b>${g.name}</b>.`);
+    else if (after === 1) log(`<b>${g.name} is a hurricane!</b> 74+ mph. An eye is forming in the center.`);
+    else if (after === 3) log(`<b>Major hurricane.</b> Category 3+ storms cause most hurricane damage. Central pressure is about ${pressureFor(g.w)} hPa.`);
+    else if (after === 5) log(`<b>Category 5!</b> 157+ mph winds, about ${pressureFor(g.w)} hPa in the eye. Only a few dozen Atlantic storms have ever reached this.`);
+    else log(`${g.name} strengthened to <b>${category(g.w).short}</b>.`);
+  }
+  if (g.track.length === 0 || Math.hypot(g.x - g.track[g.track.length - 1][0], g.y - g.track[g.track.length - 1][1]) > 6) g.track.push([g.x, g.y, g.w]);
+
+  let end = null;
+  if (g.w < 25 && g.peak >= 39) end = "dissipated";
+  else if (g.x < -10 || g.y < -10 || g.y > H + 10 || g.x > W + 10) end = "left the map";
+  else if (g.day > 21) end = "ran out of time";
+  else if (g.w < 22 && g.day > 4) end = "never got going";
+  hud(); drawMap();
+  if (end) return finish(end);
+  raf = requestAnimationFrame(tick);
+}
+function finish(why) {
+  game.over = true; $("go").textContent = "Play again"; $("go").disabled = false;
+  const c = category(game.peak);
+  const n = c.n >= 5 ? 3 : c.n >= 3 ? 2 : c.n >= 1 ? 1 : 0;
+  if (n) award(2, n);
+  log(`<b>Storm over: it ${why}.</b> Peak strength: ${c.long} (${Math.round(game.peak)} mph) after ${game.day.toFixed(0)} days.` +
+    (game.landfall ? ` Landfall: ${game.landfall.place}.` : "") + (n ? ` ${"★".repeat(n)}` : " Try staying in the red water, south of the tan dry air."));
+}
+$("go").addEventListener("click", () => {
+  cancelAnimationFrame(raf);
+  game = newGame(); $("log").innerHTML = "";
+  log(`A cluster of thunderstorms rolls off Africa near the Cape Verde Islands. Winds: 30 mph. Keep it over the warm (red/orange) water.`);
+  $("go").disabled = true; $("go").textContent = "Running…";
+  lastT = performance.now(); raf = requestAnimationFrame(tick);
+});
+const keys = new Set();
+const setSteer = () => { if (game) game.steer = (keys.has("down") ? 1 : 0) - (keys.has("up") ? 1 : 0); };
+addEventListener("keydown", e => {
+  if (!game || game.over || $("map").closest(".panel").hidden) return;
+  if (["ArrowUp", "w", "W"].includes(e.key)) { keys.add("up"); e.preventDefault(); }
+  if (["ArrowDown", "s", "S"].includes(e.key)) { keys.add("down"); e.preventDefault(); }
+  setSteer();
+});
+addEventListener("keyup", e => {
+  if (["ArrowUp", "w", "W"].includes(e.key)) keys.delete("up");
+  if (["ArrowDown", "s", "S"].includes(e.key)) keys.delete("down");
+  setSteer();
+});
+[["up", "up"], ["down", "down"]].forEach(([id, k]) => {
+  const b = $(id);
+  const on = e => { e.preventDefault(); keys.add(k); setSteer(); };
+  const off = () => { keys.delete(k); setSteer(); };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+});
+// tap / hold on the map: above the storm = north, below = south
+mapCv.addEventListener("pointerdown", e => {
+  if (!game || game.over) return;
+  const r = mapCv.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * H;
+  keys.add(y < game.y ? "up" : "down"); setSteer();
+});
+addEventListener("pointerup", () => { keys.delete("up"); keys.delete("down"); setSteer(); });
+
+/* ========== Mission 4 ========== */
+(() => {
+  const Q = [
+    ["About how warm does the ocean need to be for a hurricane to form?", ["70°F (21°C)", "80°F (26.5°C)", "95°F (35°C)", "Temperature doesn't matter"], 1,
+      "Hurricanes need water of roughly 80°F (26.5°C) or warmer, down to about 150 feet deep."],
+    ["Where are a hurricane's strongest winds?", ["In the eye", "In the eyewall", "In the outer rain bands", "Spread evenly everywhere"], 1,
+      "The eyewall, the ring of towering clouds around the eye, has the fiercest winds and heaviest rain."],
+    ["Why don't hurricanes form right on the equator?", ["The water is too cold", "There's no Coriolis spin there", "It's too windy", "Hurricanes avoid land"], 1,
+      "The Coriolis effect from Earth's rotation is zero at the equator, so a storm there can't start spinning."],
+    ["A hurricane has sustained winds of 120 mph. What category is it?", ["Category 1", "Category 2", "Category 3", "Category 4"], 2,
+      "111–129 mph is Category 3, the first 'major' hurricane category."],
+    ["Which way do hurricanes spin in the Northern Hemisphere?", ["Clockwise", "Counterclockwise", "Either way, it's random", "They don't spin"], 1,
+      "Counterclockwise. In the Southern Hemisphere they spin clockwise."],
+    ["What happens when a hurricane moves over land?", ["It gets stronger", "It weakens because it loses its warm-water fuel", "Nothing changes", "It turns into a tornado"], 1,
+      "Over land it's cut off from warm ocean water, so it weakens. Its rain can still cause major flooding far inland."],
+    ["Historically, what has been the deadliest hurricane hazard in the U.S.?", ["Lightning", "Hail", "Storm surge", "Cold temperatures"], 2,
+      "Storm surge, seawater pushed ashore by the wind, has caused the most hurricane deaths. That's why coastal evacuation zones exist."],
+    ["Compared with a normal day (~1013 hPa), the air pressure in a hurricane's eye is…", ["Much higher", "About the same", "Much lower", "Zero"], 2,
+      "Much lower. The stronger the storm, the lower the pressure. Watch the barometer on the dashboard drop if a storm ever approaches Boca Raton!"],
+  ];
+  let i = 0, right = 0;
+  const box = $("quiz");
+  function show() {
+    if (i >= Q.length) {
+      const n = right >= 8 ? 3 : right >= 6 ? 2 : right >= 4 ? 1 : 0;
+      if (n) award(3, n);
+      box.innerHTML = `<p class="q">You got ${right} of ${Q.length}. ${"★".repeat(n) || "Keep practicing!"}</p>
+        <p style="color:var(--text-secondary)">${right === 8 ? "Perfect score. You're ready to read a hurricane advisory like a pro." : "Replay the missions to review, then try again."}</p>
+        <button class="primary" id="again">Take it again</button>`;
+      $("again").onclick = () => { i = 0; right = 0; show(); };
+      return;
+    }
+    const [q, opts, ans, why] = Q[i];
+    box.innerHTML = `<div class="qbar"><span>Question ${i + 1} of ${Q.length}</span><span>${right} correct</span></div>
+      <p class="q">${q}</p><div class="opts">${opts.map((o, k) => `<button data-k="${k}">${o}</button>`).join("")}</div>
+      <div class="fact" id="why" style="margin-top:12px;min-height:0" hidden></div>`;
+    box.querySelectorAll(".opts button").forEach(b => b.onclick = () => {
+      const k = +b.dataset.k;
+      box.querySelectorAll(".opts button").forEach(x => { x.disabled = true; if (+x.dataset.k === ans) x.classList.add("right"); });
+      if (k === ans) right++; else b.classList.add("wrong");
+      const w = $("why"); w.hidden = false;
+      w.innerHTML = `${k === ans ? "✓ Correct. " : "✕ Not quite. "}${why}<div style="margin-top:10px"><button class="primary" id="next">${i + 1 < Q.length ? "Next question" : "See results"}</button></div>`;
+      $("next").onclick = () => { i++; show(); };
+    });
+  }
+  show();
+})();
+
+drawMap();
+</script>
+</body>
+</html>

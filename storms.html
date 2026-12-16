@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hurricane Data 101 · Storm Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #eaf2fb;
+    --surface-1: #fbfdff;
+    --surface-2: #f1f6fd;
+    --border: #d3e2f4;
+    --grid: #e2ecf8;
+    --axis: #aac0de;
+    --text-primary: #0b2545;
+    --text-secondary: #355a85;
+    --text-muted: #557196;
+    --accent: #1d4ed8;
+    --accent-fg: #ffffff;
+    --series: #1d4ed8;
+    --series-soft: #bfd3f5;
+    --sea: #dbe9f9;
+    --land: #e4dccb;
+    --land-edge: #b8ab8f;
+    --boca: #d03b3b;
+    --tooltip-bg: #0b2545;
+    --tooltip-fg: #eaf2fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #08152a;
+      --surface-1: #0f2140;
+      --surface-2: #132a50;
+      --border: #1c3560;
+      --grid: #172c50;
+      --axis: #2d4c7c;
+      --text-primary: #e6f0fc;
+      --text-secondary: #a8c2e4;
+      --text-muted: #7792b8;
+      --accent: #60a5fa;
+      --accent-fg: #08152a;
+      --series: #60a5fa;
+      --series-soft: #2a4a7a;
+      --sea: #0c1d38;
+      --land: #2a3346;
+      --land-edge: #46536d;
+      --boca: #f87171;
+      --tooltip-bg: #e6f0fc;
+      --tooltip-fg: #0b2545;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.55 "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 56px; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
+  .subtitle { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .subtitle b { color: var(--text-primary); font-weight: 600; }
+  .subtitle a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .subtitle a:hover { text-decoration: underline; }
+  a { color: var(--accent); }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+  .step { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  h2 { margin: 2px 0 4px; font-size: 20px; letter-spacing: -0.01em; }
+  .takeaway { margin: 0 0 12px; color: var(--text-secondary); max-width: 760px; }
+  .takeaway b { color: var(--text-primary); }
+  .howto { background: var(--surface-2); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; color: var(--text-secondary); margin-top: 10px; }
+  .howto b { color: var(--text-primary); }
+
+  .intro { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+  .intro p { margin: 0 0 8px; color: var(--text-secondary); }
+  .live h3 { margin: 0 0 6px; font-size: 15px; }
+  .live .storm { padding: 8px 0; border-top: 1px solid var(--grid); font-size: 14px; color: var(--text-secondary); }
+  .live .storm b { color: var(--text-primary); }
+  .muted { color: var(--text-muted); font-size: 13px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .tile { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; }
+  .tile .label { color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+  .tile .value { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--text-primary); }
+  .tile .sub { color: var(--text-muted); font-size: 13px; }
+
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); margin-bottom: 8px; }
+  .seg button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; min-height: 32px; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+  select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-height: 36px; }
+
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart text { fill: var(--text-muted); font-size: 11px; font-family: inherit; }
+  .chart .gridline { stroke: var(--grid); }
+  .chart .axisline { stroke: var(--axis); }
+  .chart .bar { fill: var(--series); }
+  .chart .bar.dim { fill: var(--series-soft); }
+  .chart .avg { stroke: var(--text-secondary); stroke-dasharray: 5 4; stroke-width: 1.5; }
+  .chart text.avgl { fill: var(--text-secondary); font-weight: 600; }
+  .chart text.note { fill: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  .chart .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+  .chart .thresh { stroke: var(--axis); stroke-dasharray: 2 4; }
+  .chart .hitcol { fill: transparent; }
+  .chart .cross { stroke: var(--text-muted); stroke-width: 1; }
+  .chart .dot { fill: var(--series); stroke: var(--surface-1); stroke-width: 2; }
+  .chart .lf { fill: var(--boca); stroke: var(--surface-1); stroke-width: 2; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--tooltip-bg); color: var(--tooltip-fg);
+    font-size: 12.5px; padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%);
+    opacity: 0; transition: opacity .08s; z-index: 2;
+  }
+  .tooltip b { font-weight: 700; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .map svg { display: block; width: 100%; border-radius: 10px; background: var(--sea); }
+  .map .land { fill: var(--land); stroke: var(--land-edge); stroke-width: .6; }
+  .map .trk { fill: none; stroke: var(--series); stroke-opacity: .28; stroke-width: 1.4; stroke-linejoin: round; }
+  .map .trk.on { stroke-opacity: 1; stroke-width: 3; }
+  .map .ring { fill: none; stroke: var(--boca); stroke-dasharray: 3 3; stroke-width: 1.2; }
+  .map .boca { fill: var(--boca); stroke: var(--surface-1); stroke-width: 1.5; }
+  .map text { font: 700 9px Manrope, sans-serif; fill: var(--text-secondary); }
+
+  .list { max-height: 360px; overflow-y: auto; border: 1px solid var(--grid); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--text-muted); font-weight: 600; position: sticky; top: 0; background: var(--surface-1); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.on { background: var(--surface-2); }
+  td.num, th.num { text-align: right; }
+
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
+  .facts div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .facts small { display: block; color: var(--text-muted); font-size: 12px; }
+  .facts b { font-size: 18px; }
+  .story { color: var(--text-secondary); margin: 0 0 12px; }
+  .story b { color: var(--text-primary); }
+
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+  dt { font-weight: 700; }
+  dd { margin: 0; color: var(--text-secondary); }
+
+  @media (max-width: 860px) {
+    .intro, .two { grid-template-columns: minmax(0, 1fr); }
+    .tiles { grid-template-columns: minmax(0, 1fr); }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    dl { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* shared site tabs (same block in dashboard.html, hurricane.html, storms.html) */
+  .sitenav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--border); margin: -8px 0 20px; }
+  .sitenav .brand { font-weight: 800; font-size: 15px; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
+  .sitenav .tabs { display: flex; gap: 2px; overflow-x: auto; }
+  .sitenav .tabs a {
+    padding: 10px 12px; color: var(--text-secondary); text-decoration: none; font-weight: 600; font-size: 14px;
+    border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  }
+  .sitenav .tabs a:hover { color: var(--text-primary); }
+  .sitenav .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <nav class="sitenav" aria-label="Site"><a class="brand" href="/">🌀 Storm Tracker</a><div class="tabs"><a href="/">Live weather</a><a href="/learn">Hurricane Lab</a><a href="/storms" aria-current="page">Hurricane Data 101</a></div></nav>
+  <header>
+    <h1>Hurricane Data 101</h1>
+    <p class="subtitle">Real National Hurricane Center data, made simple · Boca Raton, Florida</p>
+  </header>
+
+  <section class="card intro">
+    <div>
+      <h2>What 175 years of hurricane records can teach you</h2>
+      <p>The National Hurricane Center (NHC) keeps a record of every Atlantic storm since 1851, called <b>HURDAT2</b> or the "best track". Every 6 hours it notes where each storm was, how fast its winds were, and how low its air pressure got.</p>
+      <p>That's more than 57,000 lines of numbers. This page boils them down to a handful of simple charts. Read them top to bottom; each one answers one question.</p>
+      <p class="muted" id="srcNote"></p>
+    </div>
+    <div class="live" id="live">
+      <h3>Active storms right now</h3>
+      <div class="muted">Checking with the National Hurricane Center…</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 1</div>
+    <h2>How many storms does a normal year have?</h2>
+    <p class="takeaway" id="q1take"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="howto"><b>Named storm</b> = winds of at least 39 mph (it gets a name). <b>Hurricane</b> = at least 74 mph. <b>Major hurricane</b> = Category 3 or higher, at least 111 mph.</div>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 2</div>
+    <h2>Is every year about the same?</h2>
+    <p class="takeaway" id="q2take"></p>
+    <div class="seg" id="yearSeg" role="group" aria-label="What to count">
+      <button data-k="named" aria-pressed="true">Named storms</button>
+      <button data-k="hurricanes" aria-pressed="false">Hurricanes</button>
+      <button data-k="major" aria-pressed="false">Major hurricanes</button>
+    </div>
+    <div class="chart" id="yearChart"></div>
+    <div class="howto"><b>How to read it:</b> each bar is one hurricane season. Taller bar = busier year. The dashed line is the average. Hover or tap a bar to see that year's numbers.</div>
+    <details><summary>Show as a table</summary><div class="list" style="margin-top:8px"><table id="yearTable"></table></div></details>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 3</div>
+    <h2>When in the year do storms form?</h2>
+    <p class="takeaway" id="q3take"></p>
+    <div class="chart" id="monthChart"></div>
+    <div class="howto"><b>How to read it:</b> each bar counts how many storms first reached 39 mph in that month, added up over every year since <span class="modern"></span>. Official hurricane season is the solid blue bars: <b>June 1 to November 30</b>.</div>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 4</div>
+    <h2>How strong do storms usually get?</h2>
+    <p class="takeaway" id="q4take"></p>
+    <div class="chart" id="catChart"></div>
+    <div class="howto"><b>How to read it:</b> every named storm since <span class="modern"></span> is sorted by the <b>strongest</b> it ever got. Categories come from the Saffir–Simpson scale: Category 1 starts at 74 mph, Category 5 at 157 mph.</div>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 5</div>
+    <h2>How often do storms come near Boca Raton?</h2>
+    <p class="takeaway" id="q5take"></p>
+    <div class="two">
+      <div class="map" id="bocaMap"></div>
+      <div>
+        <div class="seg" id="nearSeg" role="group" aria-label="Which storms">
+          <button data-min="1" aria-pressed="true">Hurricanes</button>
+          <button data-min="3" aria-pressed="false">Major only</button>
+          <button data-min="0" aria-pressed="false">All named storms</button>
+        </div>
+        <div class="list"><table id="nearTable"></table></div>
+      </div>
+    </div>
+    <div class="howto"><b>How to read it:</b> each blue line is one storm's path. The dashed red circle is 100 miles around Boca Raton. Click a storm in the list to highlight its path. The strength shown is how strong it was at its closest point to Boca, not its peak.</div>
+  </section>
+
+  <section class="card">
+    <div class="step">Question 6</div>
+    <h2>What does one storm's life look like?</h2>
+    <p class="takeaway">Pick a famous storm. Watch the two charts together: <b>when the pressure drops, the wind speeds up.</b> That's why a falling barometer, like the one on our <a href="/">dashboard</a>, is a warning sign.</p>
+    <label class="muted" for="pick">Storm:</label> <select id="pick"></select>
+    <div class="facts" id="facts"></div>
+    <p class="story" id="story"></p>
+    <div class="two">
+      <div>
+        <div style="font-weight:700;font-size:14px">Wind speed (mph)</div>
+        <div class="chart" id="windChart"></div>
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:14px">Air pressure in the center (hPa) · lower = stronger</div>
+        <div class="chart" id="presChart"></div>
+      </div>
+    </div>
+    <div style="font-weight:700;font-size:14px;margin-top:12px">Where it went</div>
+    <div class="map" id="lifeMap" style="max-width:720px"></div>
+    <div class="howto"><b>How to read it:</b> the charts run left to right from the storm's birth to its end. Dotted lines mark where each hurricane category starts. <span style="color:var(--boca);font-weight:700">●</span> marks a landfall, when the center crossed a coastline.</div>
+  </section>
+
+  <section class="card">
+    <h2>Words to know</h2>
+    <dl>
+      <dt>Best track</dt><dd>The NHC's final, checked record of a storm, made after the season ends. It can differ slightly from what was reported live.</dd>
+      <dt>Sustained wind</dt><dd>The wind speed averaged over one minute, about 33 feet above the surface. Gusts can be much stronger.</dd>
+      <dt>Knots → mph</dt><dd>NHC records winds in knots. 1 knot = 1.15 mph. This page converts everything to mph.</dd>
+      <dt>hPa / millibars</dt><dd>Units of air pressure (1 hPa = 1 mb). A normal day is about 1013 hPa. Our station's barometer uses the same unit.</dd>
+      <dt>Landfall</dt><dd>When the center of the storm crosses a coastline. The strongest winds can hit land before the center does.</dd>
+      <dt>Why start in <span class="modern"></span>?</dt><dd>Before weather satellites watched the whole ocean, storms that stayed at sea could be missed. Counting from the satellite era keeps the comparison fair.</dd>
+    </dl>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const CAT_NAMES = ["Tropical storm", "Category 1", "Category 2", "Category 3", "Category 4", "Category 5"];
+const catName = c => c < 0 ? "Depression" : CAT_NAMES[c];
+const fmtDate = iso => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const niceMax = v => { const s = v <= 10 ? 2 : v <= 40 ? 5 : v <= 100 ? 20 : v <= 300 ? 50 : 100; return Math.ceil(v / s) * s; };
+
+/* ---------- tooltip ---------- */
+function tip(box) {
+  const t = document.createElement("div"); t.className = "tooltip"; box.appendChild(t);
+  return {
+    show(html, x, y) { t.innerHTML = html; t.style.left = x + "px"; t.style.top = y + "px"; t.style.opacity = 1; },
+    hide() { t.style.opacity = 0; },
+  };
+}
+
+/* ---------- bar chart (one series) ---------- */
+function barChart(box, items, { height = 220, avg = null, avgLabel = "", labelEvery = 1, dim = () => false } = {}) {
+  box.innerHTML = "";
+  const W = Math.max(320, box.clientWidth || 700), H = height, m = { t: 14, r: 8, b: 24, l: 34 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" }, box);
+  const max = niceMax(Math.max(...items.map(d => d.value), avg || 0));
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const y = v => m.t + ih - v / max * ih;
+  for (let k = 0; k <= 4; k++) {
+    const v = max / 4 * k;
+    el("line", { class: k ? "gridline" : "axisline", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, svg);
+    el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = Math.round(v);
+  }
+  const bw = iw / items.length, gap = Math.min(2, bw * 0.2), w = bw - gap;
+  const tt = tip(box);
+  items.forEach((d, i) => {
+    const x = m.l + i * bw + gap / 2, top = y(d.value), h = m.t + ih - top;
+    if (h > 0) {
+      const r = Math.min(4, w / 2, h);
+      el("path", { class: "bar" + (dim(d, i) ? " dim" : ""),
+        d: `M${x},${m.t + ih} V${top + r} Q${x},${top} ${x + r},${top} H${x + w - r} Q${x + w},${top} ${x + w},${top + r} V${m.t + ih} Z` }, svg);
+    }
+    if (i % labelEvery === 0) el("text", { x: x + w / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = d.label;
+    const hit = el("rect", { class: "hitcol", x: m.l + i * bw, y: m.t, width: bw, height: ih }, svg);
+    const show = () => {
+      const s = box.getBoundingClientRect(), b = svg.getBoundingClientRect();
+      tt.show(d.tip, (x + w / 2) * b.width / W, Math.min(top, m.t + ih - 4) * b.height / H);
+    };
+    hit.addEventListener("mouseenter", show); hit.addEventListener("click", show);
+    hit.addEventListener("mouseleave", tt.hide);
+  });
+  if (avg != null) {
+    el("line", { class: "avg", x1: m.l, x2: W - m.r, y1: y(avg), y2: y(avg) }, svg);
+    const t = el("text", { class: "avgl", x: W - m.r, y: y(avg) - 5, "text-anchor": "end" }, svg);
+    t.textContent = avgLabel;
+  }
+  return { svg, x: i => m.l + i * bw + bw / 2, y };
+}
+
+/* ---------- line chart with crosshair ---------- */
+function lineChart(box, pts, { height = 220, unit = "", thresholds = [], invert = false, yMin, yMax, fmt = v => v } = {}) {
+  box.innerHTML = "";
+  const W = Math.max(300, box.clientWidth || 500), H = height, m = { t: 12, r: 12, b: 24, l: 40 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" }, box);
+  const good = pts.filter(p => p.v != null);
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const x = t => m.l + (t - t0) / (t1 - t0) * iw;
+  const y = v => m.t + ih - (v - yMin) / (yMax - yMin) * ih;
+  const ticks = 4;
+  for (let k = 0; k <= ticks; k++) {
+    const v = yMin + (yMax - yMin) / ticks * k;
+    el("line", { class: k ? "gridline" : "axisline", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, svg);
+    el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = Math.round(v);
+  }
+  thresholds.forEach(([v, label]) => {
+    if (v <= yMin || v >= yMax) return;
+    el("line", { class: "thresh", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, svg);
+    el("text", { x: m.l + 4, y: y(v) - 3 }, svg).textContent = label;
+  });
+  // day ticks
+  const DAY = 864e5;
+  const days = (t1 - t0) / DAY, every = days > 14 ? 4 : days > 7 ? 2 : 1;
+  for (let t = Math.ceil(t0 / DAY) * DAY, n = 0; t <= t1; t += DAY, n++) {
+    if (n % every) continue;
+    el("text", { x: x(t), y: H - 6, "text-anchor": "middle" }, svg).textContent = fmtDate(t);
+  }
+  el("path", { class: "line", d: good.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("") }, svg);
+  good.filter(p => p.landfall).forEach(p => el("circle", { class: "lf", cx: x(p.t), cy: y(p.v), r: 5 }, svg));
+  const cross = el("line", { class: "cross", y1: m.t, y2: m.t + ih, opacity: 0 }, svg);
+  const dot = el("circle", { class: "dot", r: 5, opacity: 0 }, svg);
+  const tt = tip(box);
+  const hit = el("rect", { class: "hitcol", x: m.l, y: m.t, width: iw, height: ih }, svg);
+  const move = e => {
+    const b = svg.getBoundingClientRect(), mx = (e.clientX - b.left) / b.width * W;
+    let best = good[0];
+    for (const p of good) if (Math.abs(x(p.t) - mx) < Math.abs(x(best.t) - mx)) best = p;
+    const px = x(best.t), py = y(best.v);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
+    dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("opacity", 1);
+    tt.show(`<b>${fmt(best.v)} ${unit}</b> · ${fmtDate(best.t)} ${new Date(best.t).getUTCHours().toString().padStart(2, "0")}:00 UTC${best.landfall ? " · landfall" : ""}${best.extra ? "<br>" + best.extra : ""}`,
+      px * b.width / W, py * b.height / H);
+  };
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { tt.hide(); cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+}
+
+/* ---------- maps ---------- */
+// simple equirectangular projection; same coastline outline as the Hurricane Lab game
+const PW = 900, PH = 500;
+const px = lon => (100 + lon) / 85 * PW;        // lon is negative (°W)
+const py = lat => (40 - lat) / 35 * PH;
+const LAND = [
+  "M0 0 L275 0 L270 30 L259 69 L245 90 L201 114 L197 139 L205 166 L211 195 L210 203 L203 216 L193 199 L183 173 L180 156 L169 143 L151 141 L127 139 L114 157 L85 150 L55 153 L28 174 L30 200 L23 254 L41 297 L95 300 L106 267 L140 269 L124 307 L127 329 L159 343 L178 357 L180 429 L222 443 L275 414 L296 407 L360 421 L402 429 L445 471 L508 500 L0 500 Z",
+  "M175 250 L191 240 L230 255 L275 280 L270 290 L235 280 L195 262 Z",
+  "M272 288 L300 284 L334 298 L330 312 L300 308 L276 300 Z",
+  "M350 308 L372 307 L372 315 L350 316 Z",
+  "M232 311 L252 309 L254 317 L234 318 Z",
+  "M228 205 L236 200 L240 212 L232 216 Z M244 222 L252 218 L254 230 L246 232 Z",
+  "M900 180 L890 220 L879 271 L874 357 L882 395 L900 420 Z",
+];
+const BOCA = [26.37, -80.10];
+function baseMap(box, viewBox, { ring = false, labels = true } = {}) {
+  box.innerHTML = "";
+  const svg = el("svg", { viewBox, role: "img", "aria-label": "Map of storm tracks" }, box);
+  // anything west of 100°W or north of 40°N falls outside the outline: extend land/sea to edges
+  LAND.forEach(d => el("path", { class: "land", d }, svg));
+  const tracks = el("g", {}, svg);
+  if (ring) {
+    const ry = 100 / 69 / 35 * PH, rx = 100 / (69 * Math.cos(BOCA[0] * Math.PI / 180)) / 85 * PW;
+    el("ellipse", { class: "ring", cx: px(BOCA[1]), cy: py(BOCA[0]), rx, ry }, svg);
+  }
+  el("circle", { class: "boca", cx: px(BOCA[1]), cy: py(BOCA[0]), r: ring ? 3.2 : 4 }, svg);
+  if (labels) {
+    const t = el("text", { x: px(BOCA[1]) + 6, y: py(BOCA[0]) + 3 }, svg); t.textContent = "Boca Raton";
+  }
+  return { svg, tracks };
+}
+const trackPath = pts => pts.map(([la, lo], i) => `${i ? "L" : "M"}${px(lo).toFixed(1)},${py(la).toFixed(1)}`).join("");
+
+/* ---------- live NHC feed ---------- */
+function seasonNote() {
+  const now = new Date(), y = now.getFullYear();
+  const start = new Date(y, 5, 1), end = new Date(y, 10, 30, 23, 59);
+  if (now >= start && now <= end) return "It's hurricane season (June 1 – November 30).";
+  const next = now > end ? new Date(y + 1, 5, 1) : start;
+  const days = Math.ceil((next - now) / 864e5);
+  return `Hurricane season is over for now. The next one starts June 1, in ${days} days.`;
+}
+fetch("/nhc/current").then(r => r.json()).then(j => {
+  const box = $("live");
+  const storms = j.activeStorms || [];
+  if (j.error) { box.innerHTML = `<h3>Active storms right now</h3><div class="muted">Couldn't reach the NHC right now. Check <a href="https://www.nhc.noaa.gov" target="_blank" rel="noopener">nhc.noaa.gov</a>.</div>`; return; }
+  const kind = { HU: "Hurricane", TS: "Tropical storm", TD: "Tropical depression", STS: "Subtropical storm", STD: "Subtropical depression", PTC: "Potential tropical cyclone", PC: "Post-tropical cyclone" };
+  const basin = id => ({ al: "Atlantic", ep: "Eastern Pacific", cp: "Central Pacific" }[(id || "").slice(0, 2)] || "");
+  box.innerHTML = `<h3>Active storms right now</h3>` + (storms.length ? storms.map(s => {
+    const mph = s.intensity ? Math.round(+s.intensity * 1.15078) : null;
+    const adv = s.publicAdvisory && s.publicAdvisory.url;
+    return `<div class="storm"><b>${kind[s.classification] || s.classification || "Storm"} ${s.name || ""}</b> · ${basin(s.id)}<br>` +
+      `${mph ? `Winds ${mph} mph` : ""}${s.pressure ? ` · ${s.pressure} hPa` : ""}${s.movementDir != null && s.movementSpeed ? ` · moving ${s.movementSpeed} mph` : ""}` +
+      `${adv ? ` · <a href="${adv}" target="_blank" rel="noopener">NHC advisory</a>` : ""}</div>`;
+  }).join("") : `<div class="storm"><b>None.</b> The NHC isn't tracking any storms.</div>`) +
+    `<p class="muted" style="margin:8px 0 0">${seasonNote()} Live from <a href="https://www.nhc.noaa.gov" target="_blank" rel="noopener">nhc.noaa.gov</a>, checked every 10 minutes.</p>`;
+}).catch(() => { $("live").innerHTML = `<h3>Active storms right now</h3><div class="muted">Couldn't load live data.</div>`; });
+
+/* ---------- history ---------- */
+fetch("/data/nhc_summary.json").then(r => r.json()).then(D => {
+  document.querySelectorAll(".modern").forEach(s => s.textContent = D.modernFrom);
+  $("srcNote").innerHTML = `Data: NHC HURDAT2 Atlantic best track, ${D.firstYear}–${D.lastYear} (<a href="https://www.nhc.noaa.gov/data/#hurdat" target="_blank" rel="noopener">source</a>). Charts use the satellite era, ${D.modernFrom}–${D.lastYear}.`;
+  const nYears = D.years.length;
+
+  // Q1
+  const r = v => Math.round(v);
+  $("q1take").innerHTML = `Since ${D.modernFrom}, an average Atlantic season has about <b>${r(D.avg.named)} named storms</b>. About half of them become hurricanes, and about <b>${r(D.avg.major)}</b> become major hurricanes.`;
+  $("tiles").innerHTML = [["Named storms", D.avg.named, "39+ mph"], ["Hurricanes", D.avg.hurricanes, "74+ mph"], ["Major hurricanes", D.avg.major, "111+ mph"]]
+    .map(([l, v, s]) => `<div class="tile"><div class="label">${l}</div><div class="value">${r(v)}</div><div class="sub">per year on average (${v}) · ${s}</div></div>`).join("");
+
+  // Q2
+  const yearLabels = { named: "named storms", hurricanes: "hurricanes", major: "major hurricanes" };
+  let key = "named";
+  function drawYears() {
+    const items = D.years.map(y => ({ label: String(y.year), value: y[key],
+      tip: `<b>${y.year}</b><br>${y.named} named · ${y.hurricanes} hurricanes · ${y.major} major` }));
+    barChart($("yearChart"), items, { avg: D.avg[key], avgLabel: `average ${D.avg[key]}`, labelEvery: 10, height: 240 });
+    const busiest = D.years.reduce((a, b) => b[key] > a[key] ? b : a);
+    const quiet = D.years.reduce((a, b) => b[key] < a[key] ? b : a);
+    $("q2take").innerHTML = `<b>No.</b> Seasons swing a lot. The busiest year for ${yearLabels[key]} was <b>${busiest.year}</b> with ${busiest[key]}; the quietest was <b>${quiet.year}</b> with ${quiet[key]}. A "quiet" year can still bring one terrible storm: 1992 had only ${D.years.find(y => y.year === 1992).named} named storms, but one of them was Hurricane Andrew.`;
+  }
+  $("yearSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    key = b.dataset.k;
+    $("yearSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    drawYears();
+  });
+  $("yearTable").innerHTML = `<thead><tr><th>Year</th><th class="num">Named storms</th><th class="num">Hurricanes</th><th class="num">Major</th></tr></thead><tbody>` +
+    D.years.slice().reverse().map(y => `<tr><td>${y.year}</td><td class="num">${y.named}</td><td class="num">${y.hurricanes}</td><td class="num">${y.major}</td></tr>`).join("") + "</tbody>";
+
+  // Q3
+  const mTotal = D.formationByMonth.reduce((a, b) => a + b, 0);
+  const asf = D.formationByMonth[7] + D.formationByMonth[8] + D.formationByMonth[9];
+  const inSeason = D.formationByMonth.slice(5, 11).reduce((a, b) => a + b, 0);
+  $("q3take").innerHTML = `<b>Late summer and fall.</b> ${Math.round(asf / mTotal * 100)}% of storms form in August, September or October, with September the busiest month. ${Math.round(inSeason / mTotal * 100)}% form inside official hurricane season. The ocean is warmest then, after heating up all summer.`;
+  function drawMonths() {
+    barChart($("monthChart"), D.formationByMonth.map((v, i) => ({ label: MONTHS[i], value: v,
+      tip: `<b>${MONTHS[i]}</b><br>${v} storms formed (${(v / nYears).toFixed(1)} per year)` })),
+      { height: 220, dim: (d, i) => i < 5 || i > 10 });
+  }
+
+  // Q4
+  const pc = D.peakCategory, pTotal = pc.reduce((a, b) => a + b, 0);
+  $("q4take").innerHTML = `<b>Most storms never become hurricanes.</b> ${Math.round(pc[0] / pTotal * 100)}% of named storms topped out as tropical storms. Only ${Math.round(pc[5] / pTotal * 100)}% (${pc[5]} storms in ${nYears} years) ever reached Category 5.`;
+  function drawCats() {
+    barChart($("catChart"), pc.map((v, i) => ({ label: i ? `Cat ${i}` : "Trop. storm", value: v,
+      tip: `<b>${CAT_NAMES[i]}</b><br>${v} storms (${Math.round(v / pTotal * 100)}%)` })), { height: 220 });
+  }
+
+  // Q5
+  const NB = D.nearBoca, nbYears = D.lastYear - NB.since + 1;
+  const hurr = NB.storms.filter(s => s.cat >= 1), major = NB.storms.filter(s => s.cat >= 3);
+  $("q5take").innerHTML = `Since ${NB.since}, <b>${hurr.length} hurricanes</b> have passed within ${NB.miles} miles of Boca Raton, about <b>one every ${Math.round(nbYears / hurr.length)} years</b> on average. ${major.length} of them were major hurricanes. Storms don't arrive on a schedule, though: 2004 and 2005 brought ${hurr.filter(s => s.year === 2004 || s.year === 2005).length} in two years.`;
+  const bm = baseMap($("bocaMap"), "120 70 220 210", { ring: true });
+  let minCat = 1, sel = null;
+  function drawNear() {
+    const list = NB.storms.filter(s => s.cat >= minCat).slice().reverse();
+    bm.tracks.innerHTML = "";
+    const paths = new Map();
+    list.forEach(s => paths.set(s, el("path", { class: "trk", d: trackPath(s.track) }, bm.tracks)));
+    $("nearTable").innerHTML = `<thead><tr><th>Year</th><th>Name</th><th>Closest</th><th>Strength there</th></tr></thead><tbody>` +
+      list.map((s, i) => `<tr data-i="${i}"><td>${s.year}</td><td>${s.name === "Unnamed" ? "<span class='muted'>Unnamed</span>" : s.name}</td><td>${s.miles} mi</td><td>${catName(s.cat)}</td></tr>`).join("") + "</tbody>";
+    $("nearTable").querySelectorAll("tbody tr").forEach(tr => tr.addEventListener("click", () => {
+      $("nearTable").querySelectorAll("tr.on").forEach(x => x.classList.remove("on"));
+      paths.forEach(p => p.classList.remove("on"));
+      tr.classList.add("on");
+      const p = paths.get(list[+tr.dataset.i]); p.classList.add("on"); bm.tracks.appendChild(p);
+    }));
+  }
+  $("nearSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    minCat = +b.dataset.min;
+    $("nearSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    drawNear();
+  });
+  drawNear();
+
+  // Q6
+  const pick = $("pick");
+  pick.innerHTML = D.featured.map((f, i) => `<option value="${i}">${f.name} (${f.year})</option>`).join("");
+  pick.value = String(D.featured.findIndex(f => f.name === "Andrew"));
+  const lm = baseMap($("lifeMap"), "0 0 900 500");
+  function drawLife() {
+    const f = D.featured[+pick.value];
+    const pts = f.points.map(p => ({ t: Date.parse(p.t), wind: p.windMph, pres: p.pres, landfall: p.landfall, status: p.status }));
+    // fastest 24-hour strengthening
+    let jump = 0, jumpAt = null;
+    for (const a of pts) {
+      const b = pts.find(p => p.t === a.t + 864e5);
+      if (b && b.wind - a.wind > jump) { jump = b.wind - a.wind; jumpAt = a; }
+    }
+    const days = (pts[pts.length - 1].t - pts[0].t) / 864e5;
+    const lfs = pts.filter(p => p.landfall);
+    $("facts").innerHTML = [
+      ["Strongest winds", `${f.peakMph} mph`], ["Peak strength", catName(f.peakCat)],
+      ["Lowest pressure", `${f.minPres} hPa`], ["Lifetime", `${Math.round(days)} days`],
+    ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+    $("story").innerHTML = `${f.name} lasted about ${Math.round(days)} days. ` +
+      (jump >= 35 ? `Its winds jumped <b>${jump} mph in 24 hours</b> starting ${fmtDate(jumpAt.t)}. Forecasters call a jump of 35+ mph in a day <b>rapid intensification</b>, one of the hardest things to predict. ` : "") +
+      (lfs.length ? `The best track records <b>${lfs.length} landfall${lfs.length > 1 ? "s" : ""}</b> (red dots).` : "It never made landfall.");
+    const th = [[39, "Trop. storm"], [74, "Cat 1"], [96, "Cat 2"], [111, "Cat 3"], [130, "Cat 4"], [157, "Cat 5"]];
+    lineChart($("windChart"), pts.map(p => ({ t: p.t, v: p.wind, landfall: p.landfall, extra: catName(p.wind < 39 ? -1 : p.wind < 74 ? 0 : p.wind < 96 ? 1 : p.wind < 111 ? 2 : p.wind < 130 ? 3 : p.wind < 157 ? 4 : 5) })),
+      { unit: "mph", thresholds: th, yMin: 0, yMax: 200 });
+    const pv = pts.filter(p => p.pres);
+    lineChart($("presChart"), pts.map(p => ({ t: p.t, v: p.pres, landfall: p.landfall && p.pres })),
+      { unit: "hPa", thresholds: [[1013, "normal day"]], yMin: Math.floor(Math.min(...pv.map(p => p.pres)) / 20) * 20 - 10, yMax: 1020 });
+    lm.tracks.innerHTML = "";
+    el("path", { class: "trk on", d: trackPath(f.points.map(p => [p.lat, p.lon])) }, lm.tracks);
+    f.points.filter(p => p.landfall).forEach(p => el("circle", { cx: px(p.lon), cy: py(p.lat), r: 5, fill: "var(--boca)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, lm.tracks));
+    const s = f.points[0];
+    el("text", { x: px(s.lon) + 6, y: py(s.lat) + 4, style: "font-size:13px" }, lm.tracks).textContent = "start";
+  }
+  pick.addEventListener("change", drawLife);
+
+  const drawAll = () => { drawYears(); drawMonths(); drawCats(); drawLife(); };
+  drawAll();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+}).catch(e => {
+  document.querySelector("main").insertAdjacentHTML("beforeend", `<p class="card">Couldn't load the hurricane history file (${e}).</p>`);
+});
+</script>
+</body>
+</html>

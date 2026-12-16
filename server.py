@@ -15,6 +15,7 @@ import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
 
 import socket
 
@@ -36,6 +37,24 @@ history = deque(maxlen=50_000)  # ~2 days at one reading every 3 s
 status = {"connected": False, "port": None, "last_line": None}
 subscribers = []
 lock = threading.Lock()
+
+NHC_CURRENT_URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
+nhc_cache = {"t": 0.0, "body": None}
+
+
+def nhc_current():
+    """Active storms from the National Hurricane Center, cached for 10 minutes."""
+    if nhc_cache["body"] is None or time.time() - nhc_cache["t"] > 600:
+        try:
+            req = Request(NHC_CURRENT_URL, headers={"User-Agent": "storm-tracker-dashboard"})
+            with urlopen(req, timeout=10) as r:
+                body = r.read()
+            json.loads(body)  # make sure it's valid before caching
+            nhc_cache.update(t=time.time(), body=body)
+        except Exception as e:
+            if nhc_cache["body"] is None:
+                return json.dumps({"error": str(e)}).encode()
+    return nhc_cache["body"]
 
 
 def parse(line):
@@ -153,6 +172,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in ("/phone", "/phone.html"):
             with open(os.path.join(HERE, "phone.html"), "rb") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")
+        elif self.path in ("/learn", "/hurricane", "/hurricane.html"):
+            with open(os.path.join(HERE, "hurricane.html"), "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
+        elif self.path in ("/storms", "/storms.html"):
+            with open(os.path.join(HERE, "storms.html"), "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
+        elif self.path == "/data/nhc_summary.json":
+            with open(os.path.join(HERE, "data", "nhc_summary.json"), "rb") as f:
+                self._send(200, f.read(), "application/json")
+        elif self.path == "/nhc/current":
+            self._send(200, nhc_current(), "application/json")
         elif self.path == "/history":
             self._send(200, json.dumps({"readings": list(history), "status": status}).encode(),
                        "application/json")

@@ -157,10 +157,21 @@
     .about { grid-template-columns: minmax(0, 1fr); }
     .controls { margin-left: 0; }
   }
+  /* shared site tabs (same block in dashboard.html, hurricane.html, storms.html) */
+  .sitenav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--border); margin: -8px 0 20px; }
+  .sitenav .brand { font-weight: 800; font-size: 15px; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
+  .sitenav .tabs { display: flex; gap: 2px; overflow-x: auto; }
+  .sitenav .tabs a {
+    padding: 10px 12px; color: var(--text-secondary); text-decoration: none; font-weight: 600; font-size: 14px;
+    border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  }
+  .sitenav .tabs a:hover { color: var(--text-primary); }
+  .sitenav .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
 </style>
 </head>
 <body>
 <main>
+  <nav class="sitenav" aria-label="Site"><a class="brand" href="/">🌀 Storm Tracker</a><div class="tabs"><a href="/" aria-current="page">Live weather</a><a href="/learn">Hurricane Lab</a><a href="/storms">Hurricane Data 101</a></div></nav>
   <header>
     <div>
       <h1>Storm Tracker</h1>
