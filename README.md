@@ -1,6 +1,7 @@
 # Storm Tracker
 
 website:  http://localhost:8001.
+- only working when connected to esp32 at the moment
 
 ESP32 weather station (MicroPython) with an SSD1306 screen and a live web dashboard.
 Built by Emily Geguzinskas in Boca Raton, Florida.
